@@ -2,7 +2,9 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <title>狼人2020 (Werewolves 2020 Deluxe) 跨裝置多人連線版</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
@@ -14,17 +16,24 @@
       font-family: 'Inter', 'Noto Sans TC', sans-serif;
       overflow-x: hidden;
       -webkit-tap-highlight-color: transparent;
+      padding-bottom: env(safe-area-inset-bottom);
     }
     button, select, input {
       touch-action: manipulation;
     }
+    @media (min-width: 1024px) {
+      .desktop-stage-height {
+        height: calc(100vh - 64px);
+        height: calc(100dvh - 64px);
+      }
+    }
   </style>
 </head>
-<body id="app-body" class="bg-[#F5F4F0] text-slate-900 min-h-screen transition-colors duration-500 antialiased selection:bg-indigo-200 selection:text-indigo-950">
+<body id="app-body" class="bg-[#F5F4F0] text-slate-900 min-h-[100dvh] transition-colors duration-500 antialiased selection:bg-indigo-200 selection:text-indigo-950">
 
   <!-- 頂部全域導覽列 -->
   <header id="top-navbar" class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90 transition-colors duration-500">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-4">
+    <div class="max-w-[1680px] mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-4">
       <div class="flex items-center gap-2.5 min-w-0">
         <div id="header-theme-icon" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center text-lg sm:text-xl shrink-0 shadow-xs transition-colors duration-500">
           ☀️
@@ -36,7 +45,7 @@
               設定大廳
             </span>
             <span id="header-net-status" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span id="header-net-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
               <span id="header-net-text">雲端連線就緒</span>
             </span>
           </div>
@@ -50,16 +59,15 @@
     </div>
   </header>
 
-  <!-- ==================== 設定大廳頁面 ==================== -->
+  <!-- ==================== 頁面一：設定大廳頁面 ==================== -->
   <div id="setup-lobby" class="max-w-5xl mx-auto px-3 sm:px-6 py-5 sm:py-8">
     <div class="bg-white rounded-3xl shadow-sm border border-slate-200/90 overflow-hidden">
-      <!-- 大廳頂部橫幅 -->
       <div class="px-5 sm:px-8 py-5 sm:py-6 bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-700 text-white">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <span class="inline-block px-2.5 py-0.5 rounded-full bg-white/20 text-xs font-black mb-1.5">🐺 Werewolves 2020 Deluxe 跨裝置雲端多人版</span>
             <h2 class="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight">歡迎來到天鵝村</h2>
-            <p class="text-xs sm:text-sm text-indigo-100 mt-1">支援不同手機、平板、電腦跨網路即時連線開房，內建 8–27 人零和平衡引擎與 9 張完整禮物擴充卡！</p>
+            <p class="text-xs sm:text-sm text-indigo-100 mt-1">支援手機、平板、電腦跨網路即時連線開房，內建 8–27 人零和平衡引擎與 9 張完整禮物擴充卡！</p>
           </div>
         </div>
       </div>
@@ -91,8 +99,8 @@
 
           <!-- 多人連線房間控制面板 -->
           <div id="multiplayer-lobby-panel" class="hidden pt-3 border-t border-slate-200 space-y-3">
-            <div class="flex items-center justify-between text-xs">
-              <span class="font-bold text-slate-600">☁️ 雲端即時連線伺服器（支援不同手機／電腦跨網路同房）：</span>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span class="font-bold text-slate-600">☁️ 跨裝置即時連線伺服器（支援不同手機／平板／電腦同房）：</span>
               <span id="mp-broker-status" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-black">⏳ 正在連線雲端節點...</span>
             </div>
 
@@ -101,7 +109,7 @@
                 ➕ 建立新房間
               </button>
               <div class="flex-1 flex items-center gap-2">
-                <input type="text" id="mp-room-code-input" maxlength="6" placeholder="輸入 6 碼房間代碼" class="flex-1 px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-sm font-black uppercase tracking-widest text-slate-900 focus:outline-none focus:border-indigo-500" />
+                <input type="text" id="mp-room-code-input" maxlength="6" placeholder="輸入 6 碼房間代碼" autocapitalize="characters" class="flex-1 px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-sm font-black uppercase tracking-widest text-slate-900 focus:outline-none focus:border-indigo-500" />
                 <button type="button" onclick="joinMultiplayerRoom()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm shadow-xs transition cursor-pointer">
                   🚪 加入房間
                 </button>
@@ -188,7 +196,7 @@
                 </h4>
                 <p class="text-xs text-emerald-800 mt-0.5">拖動滑桿或點擊人數級距，系統會即時依《狼人2020》強度數值自動生成零和平衡牌組（總和維持在 -1 ~ +1）。</p>
               </div>
-              <div class="flex items-center gap-1.5 shrink-0">
+              <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
                 <button type="button" onclick="setCustomPlayerCount(8)" class="px-2.5 py-1.5 rounded-lg bg-white border border-emerald-300 text-xs font-black text-emerald-900 hover:bg-emerald-100 cursor-pointer">8人</button>
                 <button type="button" onclick="setCustomPlayerCount(15)" class="px-2.5 py-1.5 rounded-lg bg-white border border-emerald-300 text-xs font-black text-emerald-900 hover:bg-emerald-100 cursor-pointer">15人</button>
                 <button type="button" onclick="setCustomPlayerCount(20)" class="px-2.5 py-1.5 rounded-lg bg-white border border-emerald-300 text-xs font-black text-emerald-900 hover:bg-emerald-100 cursor-pointer">20人</button>
@@ -287,11 +295,10 @@
     </div>
   </div>
 
-  <!-- ==================== 遊戲主畫面（電腦版 16:7 三欄全景比例） ==================== -->
-  <main id="game-screen" class="hidden max-w-[1680px] mx-auto px-3 sm:px-5 lg:px-6 py-3 sm:py-4 flex-col lg:grid lg:grid-cols-12 lg:h-[calc(100vh-64px)] gap-3 sm:gap-4">
+  <!-- ==================== 頁面二：獨立遊戲主畫面（電腦版 16:7 三欄全景比例） ==================== -->
+  <main id="game-screen" class="hidden max-w-[1680px] mx-auto px-3 sm:px-5 lg:px-6 py-3 sm:py-4 flex-col lg:grid lg:grid-cols-12 desktop-stage-height gap-3 sm:gap-4">
     <!-- 左欄（5/12）：我的專屬身分卡 + 村民座位表 -->
     <div class="lg:col-span-5 flex flex-col gap-3 min-h-0">
-      <!-- 醒目「我的專屬身分與技能提示卡」 -->
       <section id="my-identity-card" class="shrink-0 rounded-2xl p-3.5 sm:p-4 bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-700 text-white shadow-md border-2 border-indigo-300/60 transition-all duration-500">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div class="flex items-start sm:items-center gap-3">
@@ -326,7 +333,6 @@
         </div>
       </section>
 
-      <!-- 玩家座位席次卡 -->
       <section id="players-panel-card" class="flex-1 min-h-0 bg-white rounded-2xl shadow-sm border border-slate-200/90 p-3 sm:p-4 flex flex-col transition-colors duration-500">
         <div class="shrink-0 flex flex-wrap items-center justify-between gap-2 mb-2.5">
           <div class="flex items-center gap-2">
@@ -361,7 +367,6 @@
 
       <div class="flex-1 overflow-y-auto p-4 sm:p-5 flex flex-col justify-between gap-3.5">
         <div class="space-y-3">
-          <!-- 主持人引導訊息框 -->
           <div id="moderator-box" class="p-3.5 sm:p-4 rounded-2xl bg-[#F8F7F4] border border-slate-200/80 transition-colors duration-500">
             <div class="flex items-center gap-2 mb-1">
               <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[11px] font-black">主持人引導</span>
@@ -371,7 +376,6 @@
             </p>
           </div>
 
-          <!-- AI / 玩家發言氣泡展示框 -->
           <div id="speech-display-box" class="hidden p-3.5 sm:p-4 rounded-2xl bg-indigo-50/90 border-2 border-indigo-200 space-y-1.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2">
@@ -384,7 +388,6 @@
           </div>
         </div>
 
-        <!-- 玩家行動與互動控制區 -->
         <div id="interaction-panel" class="pt-0.5"></div>
       </div>
     </section>
@@ -449,7 +452,6 @@
       <div class="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
         <p id="gameover-summary" class="text-xs sm:text-sm font-bold text-slate-700 bg-[#F8F7F4] p-3.5 rounded-2xl border border-slate-200"></p>
 
-        <!-- 累計積分排行榜 -->
         <div id="gameover-scoreboard-box" class="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-xs sm:text-sm font-black text-indigo-950 flex items-center gap-1.5">
@@ -681,24 +683,29 @@ const MY_ROLE_GUIDE = {
   }
 };
 
-// ==================== 2. 全局狀態與跨裝置雲端 MQTT 連線 ====================
+// ==================== 2. 全局狀態與跨裝置多節點備援雲端連線 ====================
 let customTotalPlayers = 18;
 let mqttClient = null;
 let mqttConnected = false;
+let brokerIndex = 0;
+const MQTT_BROKERS = [
+  'wss://broker.emqx.io:8084/mqtt',
+  'wss://broker.hivemq.com:8884/mqtt'
+];
 
 const mpState = {
-  playType: 'SINGLE', // 'SINGLE' | 'MULTI'
+  playType: 'SINGLE',
   uid: 'p_' + Math.random().toString(36).slice(2, 9),
   roomCode: '',
   isHost: true,
-  members: [] // [{ uid, name, isHost }]
+  members: []
 };
 
 const state = {
   gameMode: '8p_basic',
   preferredRole: 'RANDOM',
   day: 1,
-  phase: 'LOBBY', // 'LOBBY' | 'NIGHT' | 'DAY' | 'GAMEOVER'
+  phase: 'LOBBY',
   players: [],
   initialRoleCounts: {},
   currentSpeakerIdx: 0,
@@ -723,17 +730,30 @@ const state = {
   roundsPlayed: 0,
   scoredRoundId: null,
   nextRoundReady: {},
+  remoteVotes: {},
   lastSpeechEvent: null,
   gameoverInfo: null
 };
 
+function safeStorageGet(key) {
+  try { return localStorage.getItem(key); } catch (e) { return null; }
+}
+
+function safeStorageSet(key, val) {
+  try { localStorage.setItem(key, val); } catch (e) {}
+}
+
 function initCloudMqtt() {
-  if (mqttClient || typeof mqtt === 'undefined') return;
+  if (mqttClient || typeof mqtt === 'undefined') {
+    if (typeof mqtt === 'undefined') updateCloudStatusUI(false, '離線模式（僅本機遊玩）');
+    return;
+  }
+  const url = MQTT_BROKERS[brokerIndex % MQTT_BROKERS.length];
   try {
-    mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
-      clientId: 'ww2020_' + mpState.uid,
+    mqttClient = mqtt.connect(url, {
+      clientId: 'ww2020_' + mpState.uid + '_' + Math.floor(Math.random() * 1000),
       clean: true,
-      connectTimeout: 8000,
+      connectTimeout: 6000,
       reconnectPeriod: 3000
     });
 
@@ -753,7 +773,13 @@ function initCloudMqtt() {
 
     mqttClient.on('error', () => {
       mqttConnected = false;
-      updateCloudStatusUI(false);
+      brokerIndex++;
+      if (mqttClient) {
+        try { mqttClient.end(true); } catch (e) {}
+        mqttClient = null;
+      }
+      updateCloudStatusUI(false, '⏳ 切換備援雲端節點中...');
+      setTimeout(initCloudMqtt, 1500);
     });
 
     mqttClient.on('message', (topic, payload) => {
@@ -768,24 +794,28 @@ function initCloudMqtt() {
   }
 }
 
-function updateCloudStatusUI(online) {
+function updateCloudStatusUI(online, customText = '') {
   const brokerBadge = document.getElementById('mp-broker-status');
   const headerNet = document.getElementById('header-net-status');
+  const headerNetDot = document.getElementById('header-net-dot');
   const headerNetText = document.getElementById('header-net-text');
   if (brokerBadge) {
     brokerBadge.className = online
       ? 'px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black'
       : 'px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-black';
-    brokerBadge.textContent = online ? '✅ 雲端已連線（跨裝置即時同步中）' : '⏳ 正在重連雲端節點...';
+    brokerBadge.textContent = customText || (online ? '✅ 雲端已連線（跨裝置即時同步中）' : '⏳ 正在連線雲端節點...');
   }
   if (headerNet && headerNetText && mpState.playType === 'MULTI') {
     headerNet.classList.remove('hidden');
-    headerNetText.textContent = online ? (mpState.roomCode ? `房號 ${mpState.roomCode} · 雲端連線` : '雲端連線就緒') : '雲端重連中...';
+    if (headerNetDot) {
+      headerNetDot.className = online ? 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse' : 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping';
+    }
+    headerNetText.textContent = online ? (mpState.roomCode ? `房號 ${mpState.roomCode} · 雲端連線` : '雲端連線就緒') : '雲端連線中...';
   }
 }
 
 function getRoomTopic(code) {
-  return `werewolves2020/tw/v1/room/${code.toUpperCase()}`;
+  return `werewolves2020/tw/v2/room/${code.toUpperCase()}`;
 }
 
 function subscribeRoomTopic(code) {
@@ -882,18 +912,22 @@ function broadcastGameSnapshot(newLogs = []) {
   });
 }
 
+function switchToGameScreenPage() {
+  document.getElementById('setup-lobby').classList.add('hidden');
+  const gameScreen = document.getElementById('game-screen');
+  gameScreen.classList.remove('hidden');
+  gameScreen.classList.add('flex', 'lg:grid');
+  document.getElementById('btn-header-lobby').classList.remove('hidden');
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
 function applyRemoteGameState(snap, newLogs) {
   if (!snap) return;
   const prevPhase = state.phase;
   const prevDay = state.day;
 
   Object.assign(state, snap);
-
-  document.getElementById('setup-lobby').classList.add('hidden');
-  const gameScreen = document.getElementById('game-screen');
-  gameScreen.classList.remove('hidden');
-  gameScreen.classList.add('flex', 'lg:grid');
-  document.getElementById('btn-header-lobby').classList.remove('hidden');
+  switchToGameScreenPage();
 
   newLogs.forEach(item => addGameLog(item.text, item.type));
 
@@ -987,7 +1021,7 @@ function handleRemoteClientAction(senderUid, action, payload) {
 }
 
 function getDefaultCodename() {
-  const saved = localStorage.getItem('werewolf2020_codename');
+  const saved = safeStorageGet('werewolf2020_codename');
   if (saved) return saved;
   const presets = ['天鵝騎士', '晨曦旅人', '森林守望', '星夜偵探', '山谷獵手', '月光學者'];
   return presets[Math.floor(Math.random() * presets.length)];
@@ -998,7 +1032,7 @@ function getSanitizedCodename() {
   const raw = input ? input.value.trim() : '';
   const clean = raw || getDefaultCodename();
   if (input && !raw) input.value = clean;
-  try { localStorage.setItem('werewolf2020_codename', clean); } catch (e) {}
+  safeStorageSet('werewolf2020_codename', clean);
   return clean;
 }
 
@@ -1044,15 +1078,13 @@ function getRoomStorageKey(code) {
 
 function saveRoomToStorage() {
   if (!mpState.roomCode) return;
-  try {
-    localStorage.setItem(getRoomStorageKey(mpState.roomCode), JSON.stringify({
-      roomCode: mpState.roomCode,
-      members: mpState.members,
-      scores: state.scores,
-      roundsPlayed: state.roundsPlayed,
-      updatedAt: Date.now()
-    }));
-  } catch (e) {}
+  safeStorageSet(getRoomStorageKey(mpState.roomCode), JSON.stringify({
+    roomCode: mpState.roomCode,
+    members: mpState.members,
+    scores: state.scores,
+    roundsPlayed: state.roundsPlayed,
+    updatedAt: Date.now()
+  }));
 }
 
 function createMultiplayerRoom() {
@@ -1088,9 +1120,9 @@ function joinMultiplayerRoom() {
   mpState.isHost = false;
   mpState.members = [{ uid: mpState.uid, name, isHost: false }];
 
-  try {
-    const raw = localStorage.getItem(getRoomStorageKey(code));
-    if (raw) {
+  const raw = safeStorageGet(getRoomStorageKey(code));
+  if (raw) {
+    try {
       const roomData = JSON.parse(raw);
       if (roomData && Array.isArray(roomData.members) && roomData.members.length > 0) {
         mpState.members = roomData.members.filter(m => m.uid !== mpState.uid);
@@ -1098,8 +1130,8 @@ function joinMultiplayerRoom() {
         if (roomData.scores) state.scores = roomData.scores;
         if (roomData.roundsPlayed) state.roundsPlayed = roomData.roundsPlayed;
       }
-    }
-  } catch (e) {}
+    } catch (e) {}
+  }
 
   ensureScoreEntry(mpState.uid, name);
   subscribeRoomTopic(code);
@@ -1109,14 +1141,14 @@ function joinMultiplayerRoom() {
   document.getElementById('mp-room-active-box').classList.remove('hidden');
   document.getElementById('mp-active-room-code').textContent = code;
   document.getElementById('mp-host-badge').textContent = '已加入房間（等待房主開局）';
-  document.getElementById('start-game-hint-text').textContent = '你已成功連線進入房間！請等待房主按下「遊戲開始」，畫面將自動同步進入天鵝村。';
+  document.getElementById('start-game-hint-text').textContent = '你已成功連線進入房間！請等待房主按下「遊戲開始」，畫面將自動切換進入天鵝村。';
   renderMultiplayerMembers();
   updateCloudStatusUI(mqttConnected);
 }
 
 function copyRoomCode() {
   if (!mpState.roomCode) return;
-  if (navigator.clipboard) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(mpState.roomCode).then(() => {
       showToastBanner(`已複製房間代碼「${mpState.roomCode}」，快傳給朋友輸入加入！`);
     }).catch(() => {});
@@ -1313,7 +1345,7 @@ function applyDayNightTheme(isNight) {
   const sideCard = document.getElementById('side-panel-card');
 
   if (isNight) {
-    body.className = 'bg-[#0B1120] text-slate-100 min-h-screen transition-colors duration-500 antialiased';
+    body.className = 'bg-[#0B1120] text-slate-100 min-h-[100dvh] transition-colors duration-500 antialiased';
     navbar.className = 'sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 transition-colors duration-500';
     icon.textContent = '🌙';
     icon.className = 'w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-indigo-500 text-white flex items-center justify-center text-lg sm:text-xl shrink-0 shadow-xs transition-colors duration-500';
@@ -1333,7 +1365,7 @@ function applyDayNightTheme(isNight) {
     modText.classList.replace('text-slate-800', 'text-slate-100');
     sideCard.className = 'lg:col-span-3 min-h-0 bg-slate-900 rounded-2xl shadow-sm border border-slate-800 flex flex-col overflow-hidden max-h-[440px] lg:max-h-none transition-colors duration-500';
   } else {
-    body.className = 'bg-[#F5F4F0] text-slate-900 min-h-screen transition-colors duration-500 antialiased';
+    body.className = 'bg-[#F5F4F0] text-slate-900 min-h-[100dvh] transition-colors duration-500 antialiased';
     navbar.className = 'sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90 transition-colors duration-500';
     icon.textContent = '☀️';
     icon.className = 'w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center text-lg sm:text-xl shrink-0 shadow-xs transition-colors duration-500';
@@ -1355,7 +1387,7 @@ function applyDayNightTheme(isNight) {
   }
 }
 
-// ==================== 5. 遊戲初始化與畫面切換 ====================
+// ==================== 5. 遊戲初始化與換頁切換 ====================
 function shuffleArray(arr) {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -1371,7 +1403,7 @@ function getHumanPlayer() {
 
 function startGame(isNextRound = false) {
   if (mpState.playType === 'MULTI' && mpState.roomCode && !mpState.isHost) {
-    showToastBanner('請等待房主按下「遊戲開始」，你的畫面將自動同步進入遊戲！');
+    showToastBanner('請等待房主按下「遊戲開始」，你的畫面將自動切換進入遊戲！');
     return;
   }
 
@@ -1478,15 +1510,10 @@ function startGame(isNextRound = false) {
     giftGivenToSeat: null
   };
 
-  document.getElementById('setup-lobby').classList.add('hidden');
-  const gameScreen = document.getElementById('game-screen');
-  gameScreen.classList.remove('hidden');
-  gameScreen.classList.add('flex', 'lg:grid');
-  document.getElementById('btn-header-lobby').classList.remove('hidden');
+  switchToGameScreenPage();
   document.getElementById('header-mode-badge').textContent = `${modeName} · 第 ${state.roundsPlayed + 1} 局`;
   document.getElementById('game-log-list').innerHTML = '';
   document.getElementById('speech-display-box').classList.add('hidden');
-  window.scrollTo({ top: 0, behavior: 'smooth' });
 
   const me = getHumanPlayer();
   const initLog = `🎮 第 ${state.roundsPlayed + 1} 局開始！【${modeName}】共 ${totalSeats} 名玩家入座。`;
@@ -1519,7 +1546,7 @@ function resetToLobby() {
   document.getElementById('setup-lobby').classList.remove('hidden');
   document.getElementById('btn-header-lobby').classList.add('hidden');
   document.getElementById('header-mode-badge').textContent = '設定大廳';
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 // ==================== 6. UI 渲染（專屬身分卡、座位表、紀錄日誌） ====================
@@ -2860,11 +2887,3 @@ window.addEventListener('DOMContentLoaded', () => {
 </script>
 </body>
 </html>
-```
-
-我已將遊戲正式升級為支援**「跨裝置雲端即時連線」**的發布就緒版本！現在只要將 `index.html` 上傳至任何免費網頁空間，不同手機、平板與電腦的朋友就能跨越網路即時連線同房遊玩。
-
-### 跨裝置連線與發布運行重點
-* **內建雲端即時通訊節點**：當切換至「**🌐 多人跨裝置連線**」時，系統會自動連線至公開安全的 `WSS` 雲端訊息節點，並在頂部導覽列即時顯示「✅ 雲端已連線」狀態燈號。
-* **一鍵複製房號跨裝置加入**：房主點擊「➕ 建立新房間」後可點選「📋 複製代碼」傳給朋友；朋友在各自的手機或電腦輸入 6 碼房間代碼並點擊「🚪 加入房間」，即可即時出現在等候室名單中，開局後所有黑夜行動、發言、投票與積分榜皆會跨裝置同步。
-* **電腦版 16:7 三欄全景比例**：完整保留電腦寬螢幕三欄一屏視野、日夜背景自動切換、天亮禮物卡預覽與 8–27 人零和平衡配牌機制。
