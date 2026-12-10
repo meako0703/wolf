@@ -318,7 +318,7 @@
   </div>
 
   <!-- ==================== 頁面二：獨立遊戲主畫面（電腦版 16:7 三欄全景比例） ==================== -->
-  <main id="game-screen" class="hidden max-w-[1680px] mx-auto px-3 sm:px-5 lg:px-6 py-3 sm:py-4 flex-col lg:grid lg:grid-cols-12 desktop-stage-height gap-3 sm:gap-4">
+  <main id="game-screen" class="hidden max-w-[1680px] mx-auto px-3 sm:px-5 lg:px-6 py-3 sm:py-4 flex-col desktop-stage-height gap-3 sm:gap-4">
     <!-- 左欄（5/12）：我的專屬身分卡 + 村民座位表 -->
     <div class="lg:col-span-5 flex flex-col gap-3 min-h-0">
       <section id="my-identity-card" class="shrink-0 rounded-2xl p-3.5 sm:p-4 bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-700 text-white shadow-md border-2 border-indigo-300/60 transition-all duration-500">
@@ -1636,8 +1636,9 @@ function selectPreferredRole(roleId) {
 // ==================== 5. 遊戲開局、頁面切換與離開本局確認 ====================
 function switchToGameScreenPage() {
   document.getElementById('setup-lobby').classList.add('hidden');
-  document.getElementById('game-screen').classList.remove('hidden');
-  document.getElementById('game-screen').classList.add('flex');
+  const gs = document.getElementById('game-screen');
+  gs.classList.remove('hidden');
+  gs.classList.add('flex', 'lg:grid', 'lg:grid-cols-12');
   document.getElementById('btn-header-lobby').classList.remove('hidden');
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
@@ -1712,8 +1713,9 @@ function resetToLobby() {
 
   state.phase = 'LOBBY';
   applyDayNightTheme(false);
-  document.getElementById('game-screen').classList.add('hidden');
-  document.getElementById('game-screen').classList.remove('flex');
+  const gs = document.getElementById('game-screen');
+  gs.classList.add('hidden');
+  gs.classList.remove('flex', 'lg:grid', 'lg:grid-cols-12');
   document.getElementById('setup-lobby').classList.remove('hidden');
   document.getElementById('btn-header-lobby').classList.add('hidden');
   document.getElementById('header-mode-badge').textContent = '設定大廳';
