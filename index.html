@@ -77,31 +77,31 @@
         <!-- 遊玩模式切換（單人練習 vs 跨裝置多人連線） -->
         <div class="p-4 rounded-2xl bg-[#F8F7F4] border border-slate-200/90 space-y-3.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-sm font-black text-slate-900">選擇遊玩模式與你的玩家代號</span>
-            <div class="inline-flex p-1 rounded-xl bg-slate-200/80">
-              <button type="button" id="btn-playtype-single" onclick="switchPlayType('SINGLE')" class="px-3.5 py-1.5 rounded-lg bg-white text-indigo-700 font-black text-xs sm:text-sm shadow-2xs transition cursor-pointer">
-                👤 單人練習（配 AI）
-              </button>
-              <button type="button" id="btn-playtype-multi" onclick="switchPlayType('MULTI')" class="px-3.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 font-bold text-xs sm:text-sm transition cursor-pointer">
-                🌐 多人跨裝置連線
-              </button>
-            </div>
-          </div>
-
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <div class="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
             <div class="flex-1 flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-slate-300">
               <span class="text-xs font-black text-slate-500 shrink-0">🏷️ 你的代號</span>
               <input type="text" id="mp-nickname-input" maxlength="10" placeholder="輸入你的代號（最多10字）" onchange="syncCodenameChange()" class="w-full text-sm font-bold text-slate-900 focus:outline-none" />
+              <button type="button" onclick="rollRandomCodename(true)" title="從所有角色庫隨機骰一個代號" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 active:scale-95 text-indigo-700 font-black text-xs border border-indigo-200 transition cursor-pointer">
+                🎲 隨機代號
+              </button>
             </div>
             <div class="flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-slate-300">
               <span class="text-xs font-black text-indigo-700 shrink-0">🎭 AI主題</span>
               <select id="ai-theme-select" onchange="selectAiCodenameTheme(this.value)" class="w-full sm:w-auto text-xs sm:text-sm font-bold text-slate-900 bg-transparent focus:outline-none cursor-pointer">
                 <option value="RANDOM">🎲 每局隨機抽一組主題</option>
               </select>
+              <button type="button" onclick="rollRandomAiTheme(true)" title="隨機骰一組AI主題" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 active:scale-95 text-purple-700 font-black text-xs border border-purple-200 transition cursor-pointer">
+                🎲 隨機主題
+              </button>
             </div>
-            <button type="button" id="btn-update-codename" onclick="syncCodenameChange()" class="hidden px-4 py-2.5 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-black text-xs sm:text-sm transition cursor-pointer">
-              ✏️ 同步更新代號
-            </button>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" onclick="rollRandomCodenameAndTheme()" title="同時隨機骰選你的代號與AI主題" class="flex-1 lg:flex-none px-3.5 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 active:scale-95 text-amber-950 border border-amber-300 font-black text-xs sm:text-sm transition cursor-pointer">
+                🎲🎲 同時隨機
+              </button>
+              <button type="button" id="btn-update-codename" onclick="syncCodenameChange()" class="hidden px-3.5 py-2.5 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-black text-xs sm:text-sm transition cursor-pointer">
+                ✏️ 同步更新代號
+              </button>
+            </div>
           </div>
 
           <!-- 多人連線房間控制面板 -->
@@ -1489,6 +1489,69 @@ function selectAiCodenameTheme(themeKey) {
   state.aiTheme = themeKey;
 }
 
+function getAllThemeCharacterNames() {
+  const uniqueSet = new Set();
+  Object.keys(AI_THEME_GROUPS).forEach(k => {
+    AI_THEME_GROUPS[k].names.forEach(n => uniqueSet.add(n));
+  });
+  return Array.from(uniqueSet);
+}
+
+function rollRandomCodename(showNotify = true) {
+  const allNames = getAllThemeCharacterNames();
+  const currentName = (document.getElementById('mp-nickname-input')?.value || '').trim();
+  const candidates = allNames.filter(n => n !== currentName);
+  const pool = candidates.length > 0 ? candidates : allNames;
+  const picked = pool[Math.floor(Math.random() * pool.length)];
+
+  const inp = document.getElementById('mp-nickname-input');
+  if (inp) inp.value = picked;
+  mpState.codename = picked;
+
+  if (mpState.playType === 'MULTI' && mpState.roomCode) {
+    if (mpState.isHost) {
+      const m = mpState.members.find(x => x.uid === mpState.uid);
+      if (m) m.codename = picked;
+      if (mpState.scores[mpState.uid]) mpState.scores[mpState.uid].codename = picked;
+      renderMultiplayerMembers();
+      broadcastRoomMeta();
+    } else {
+      publishRoomMessage('UPDATE_NAME', { uid: mpState.uid, codename: picked });
+    }
+  }
+  if (showNotify) {
+    showToastBanner(`🎲 已隨機抽選代號：【${picked}】`);
+  }
+  return picked;
+}
+
+function rollRandomAiTheme(showNotify = true) {
+  const keys = [...Object.keys(AI_THEME_GROUPS), 'ALL_CROSSOVER'];
+  const currentTheme = state.aiTheme;
+  const candidates = keys.filter(k => k !== currentTheme);
+  const pool = candidates.length > 0 ? candidates : keys;
+  const pickedKey = pool[Math.floor(Math.random() * pool.length)];
+
+  state.aiTheme = pickedKey;
+  const sel = document.getElementById('ai-theme-select');
+  if (sel) sel.value = pickedKey;
+
+  const label = pickedKey === 'ALL_CROSSOVER'
+    ? '🌌 全主題跨界大亂鬥'
+    : (AI_THEME_GROUPS[pickedKey]?.label || pickedKey);
+
+  if (showNotify) {
+    showToastBanner(`🎲 已隨機抽選 AI 主題：【${label}】`);
+  }
+  return label;
+}
+
+function rollRandomCodenameAndTheme() {
+  const pickedName = rollRandomCodename(false);
+  const pickedThemeLabel = rollRandomAiTheme(false);
+  showToastBanner(`🎲🎲 同時隨機完成！代號：【${pickedName}】｜主題：【${pickedThemeLabel}】`);
+}
+
 function buildZeroSumDeckForCount(count) {
   if (count <= 8) {
     return ['WOLF', 'WOLF', 'SEER', 'GUARD', 'PHARMACIST', 'VILLAGER', 'VILLAGER', 'VILLAGER'];
@@ -1784,7 +1847,13 @@ function startGame(isNextRound = false) {
 
   state.activeAiThemeLabel = `${chosenThemeLabel}（庫存 ${rawPool.length} 名）`;
 
-  const aiNamesPool = [...rawPool];
+  // 排除所有真人玩家已使用的代號，確保全場所有玩家（真人與AI）名稱絕不彼此重複
+  const usedNamesSet = new Set(humanSeatAssignments.map(h => (h.codename || '').trim()));
+  let aiNamesPool = rawPool.filter(n => !usedNamesSet.has(n));
+  if (aiNamesPool.length < totalSeats - humanSeatAssignments.length) {
+    const extraFallback = getAllThemeCharacterNames().filter(n => !usedNamesSet.has(n) && !aiNamesPool.includes(n));
+    aiNamesPool = [...aiNamesPool, ...extraFallback];
+  }
   for (let i = aiNamesPool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [aiNamesPool[i], aiNamesPool[j]] = [aiNamesPool[j], aiNamesPool[i]];
@@ -1796,7 +1865,14 @@ function startGame(isNextRound = false) {
     const roleId = shuffledDeck[seat - 1];
     const humanMatch = humanSeatAssignments.find(h => h.seat === seat);
     const isHuman = Boolean(humanMatch);
-    const codename = isHuman ? humanMatch.codename : (aiNamesPool[aiNameIdx++] || `${chosenThemeLabel.slice(2)}玩家${seat}`);
+    let codename = isHuman ? humanMatch.codename : aiNamesPool[aiNameIdx++];
+    if (!codename || usedNamesSet.has(codename)) {
+      let fallbackIdx = seat;
+      do {
+        codename = `${chosenThemeLabel.slice(2)}玩家${fallbackIdx++}`;
+      } while (usedNamesSet.has(codename));
+    }
+    usedNamesSet.add(codename);
     const uid = isHuman ? humanMatch.uid : `ai_${seat}`;
 
     if (!mpState.scores[uid]) {
