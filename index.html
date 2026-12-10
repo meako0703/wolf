@@ -339,7 +339,7 @@
             </div>
           </div>
 
-          <div id="my-teammate-hint" class="hidden sm:max-w-[210px] px-2.5 py-1.5 rounded-xl bg-black/20 border border-white/15 text-[11px] font-bold text-white/95 leading-snug">
+          <div id="my-teammate-hint" class="hidden sm:max-w-[230px] px-2.5 py-1.5 rounded-xl bg-black/20 border border-white/15 text-[11px] font-bold text-white/95 leading-snug">
           </div>
         </div>
 
@@ -1014,15 +1014,15 @@ const state = {
 };
 
 const mpState = {
-  playType: 'SINGLE', // 'SINGLE' | 'MULTI'
+  playType: 'SINGLE',
   uid: 'u_' + Math.random().toString(36).substring(2, 10),
   codename: '',
   roomCode: '',
   isHost: false,
   brokerConnected: false,
   client: null,
-  members: [], // [{ uid, codename, isHost, readyNext }]
-  scores: {},  // { [uid]: { uid, codename, points, wins } }
+  members: [],
+  scores: {},
   roundCount: 0
 };
 
@@ -1596,7 +1596,6 @@ function updateDeckBalanceAndRoleAvailability() {
     }
   }
 
-  // 啟用或停用步驟 2 的角色體驗按鈕
   document.querySelectorAll('.role-opt').forEach(btn => {
     const rId = btn.getAttribute('data-role');
     if (rId === 'RANDOM') return;
@@ -1730,14 +1729,12 @@ function startGame(isNextRound = false) {
   const rawDeck = getDeckForCurrentMode();
   const totalSeats = rawDeck.length;
 
-  // Fisher-Yates 洗牌角色牌庫
   const shuffledDeck = [...rawDeck];
   for (let i = shuffledDeck.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [shuffledDeck[i], shuffledDeck[j]] = [shuffledDeck[j], shuffledDeck[i]];
   }
 
-  // 每局獨立隨機分配真人玩家座位編號（絕不連在一起）
   let humanSeatAssignments = [];
   if (mpState.playType === 'MULTI' && mpState.members.length > 0) {
     const seatsPool = Array.from({ length: totalSeats }, (_, i) => i + 1);
@@ -1756,7 +1753,6 @@ function startGame(isNextRound = false) {
     const randomSingleSeat = Math.floor(Math.random() * totalSeats) + 1;
     humanSeatAssignments.push({ seat: randomSingleSeat, uid: mpState.uid, codename: myName });
 
-    // 單人模式若有指定想體驗的角色，交換至玩家抽中的隨機座位
     if (state.preferredRole && state.preferredRole !== 'RANDOM') {
       const targetIdx = shuffledDeck.indexOf(state.preferredRole);
       const mySeatIdx = randomSingleSeat - 1;
@@ -1766,7 +1762,6 @@ function startGame(isNextRound = false) {
     }
   }
 
-  // 依據所選 AI 主題（或每局隨機抽一組 / 全主題跨界混搭）抽取 AI 角色代稱
   const themeKeys = Object.keys(AI_THEME_GROUPS);
   let chosenThemeLabel = '';
   let rawPool = [];
@@ -1789,7 +1784,6 @@ function startGame(isNextRound = false) {
 
   state.activeAiThemeLabel = `${chosenThemeLabel}（庫存 ${rawPool.length} 名）`;
 
-  // 使用完整 Fisher-Yates 隨機洗牌從該主題龐大角色庫中隨機抽出本局所需的 AI 角色名稱
   const aiNamesPool = [...rawPool];
   for (let i = aiNamesPool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -1823,6 +1817,7 @@ function startGame(isNextRound = false) {
       giftCard: null,
       giftUsed: false,
       giftReceivedDay: null,
+      inspectedHistory: [], // 倖存者親自看過的角色牌紀錄 [{ seat, codename, roleId, day }]
       note: ''
     });
   }
@@ -1972,7 +1967,7 @@ function updateMyIdentityCard() {
   abilityText.textContent = roleInfo.ability;
   goalText.textContent = roleInfo.goal;
 
-  // 顯示同伴提示（狼人同伴或雙胞胎手足）
+  // 顯示已知情報（狼人同伴、雙胞胎手足、或倖存者親自查驗過的角色牌）
   let extraNotes = [];
   if (isWolfFaction(me)) {
     const wolves = state.players.filter(p => isWolfFaction(p) && p.seat !== me.seat);
@@ -1984,6 +1979,11 @@ function updateMyIdentityCard() {
     const twin = state.players.find(p => p.role === 'TWINS' && p.seat !== me.seat);
     if (twin) extraNotes.push(`👯 雙胞胎手足：${twin.seat}號(${twin.codename})`);
   }
+  if (me.inspectedHistory && me.inspectedHistory.length > 0) {
+    const seenList = me.inspectedHistory.map(h => `${h.seat}號=${ROLES[h.roleId]?.name || '未知'}`).join('、');
+    extraNotes.push(`🔮 已查驗：${seenList}`);
+  }
+
   if (extraNotes.length > 0) {
     teammateHint.classList.remove('hidden');
     teammateHint.textContent = extraNotes.join(' ｜ ');
@@ -2006,10 +2006,16 @@ function renderPlayersGrid() {
   grid.innerHTML = state.players.map(p => {
     const isMe = me && p.seat === me.seat;
     const isSpeaking = p.alive && activeSpeakerSeat === p.seat;
+    // 只有自己、已出局翻牌、遊戲結束、狼人互認、雙胞胎互認，或「倖存者親自查驗過」的玩家，才會看到身分
+    const inspectedByMe = me && Array.isArray(me.inspectedHistory) && me.inspectedHistory.find(h => h.seat === p.seat);
     const knowsRole = isMe || p.revealed || state.phase === 'GAMEOVER' ||
       (me && isWolfFaction(me) && isWolfFaction(p)) ||
-      (me && me.role === 'TWINS' && p.role === 'TWINS');
-    const roleObj = knowsRole ? ROLES[p.role] : null;
+      (me && me.role === 'TWINS' && p.role === 'TWINS') ||
+      Boolean(inspectedByMe);
+    const knownRoleId = (isMe || p.revealed || state.phase === 'GAMEOVER' || (me && isWolfFaction(me) && isWolfFaction(p)) || (me && me.role === 'TWINS' && p.role === 'TWINS'))
+      ? p.role
+      : (inspectedByMe ? inspectedByMe.roleId : null);
+    const roleObj = knowsRole && knownRoleId ? ROLES[knownRoleId] : null;
 
     let cardClasses = 'p-2.5 rounded-xl border transition-all flex flex-col justify-between gap-1.5 ';
     if (!p.alive) {
@@ -2039,7 +2045,7 @@ function renderPlayersGrid() {
 
         <div class="flex items-center justify-between gap-1 text-[11px]">
           ${roleObj
-            ? `<span class="px-1.5 py-0.5 rounded-md font-black ${roleObj.side === 'WOLF' ? 'bg-rose-100 text-rose-800' : roleObj.side === 'THIRD' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800'}">${roleObj.icon} ${roleObj.name}</span>`
+            ? `<span class="px-1.5 py-0.5 rounded-md font-black ${roleObj.side === 'WOLF' ? 'bg-rose-100 text-rose-800' : roleObj.side === 'THIRD' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800'}">${roleObj.icon} ${roleObj.name}${inspectedByMe && !p.revealed && state.phase !== 'GAMEOVER' ? '(已驗)' : ''}</span>`
             : `<span class="px-1.5 py-0.5 rounded-md bg-slate-200/70 text-slate-600 font-bold">❓ 未知身分</span>`
           }
           <span class="font-bold ${p.alive ? 'text-emerald-700' : 'text-rose-600'}">${p.alive ? '存活' : '💀出局'}</span>
@@ -2123,7 +2129,6 @@ function enterNightPhase() {
   state.nightActions.seerCheckSeat = null;
   state.nightActions.giftGivenToSeat = null;
 
-  // 嚴格官方流程順序
   const steps = [];
   if (state.day === 1 && state.players.some(p => p.alive && p.role === 'TWINS')) steps.push('TWINS');
   if (state.players.some(p => p.alive && p.role === 'SEER')) steps.push('SEER');
@@ -2161,7 +2166,6 @@ function getActorsForNightStep(stepId) {
   }
   if (stepId === 'WOLF') return state.players.filter(p => p.alive && isWolfFaction(p));
   if (stepId === 'PHARMACIST') {
-    // 若藥師自己就是今晚狼人刀口，不可自救，跳過喚醒
     const pharm = state.players.find(p => p.alive && p.role === 'PHARMACIST');
     if (!pharm || state.nightActions.wolfTarget === pharm.seat) return [];
     return [pharm];
@@ -2186,7 +2190,6 @@ function processCurrentNightStep() {
   state.nightActions.completedStepSeats = [];
 
   if (humanActors.length === 0) {
-    // 全由 AI 執行，1 秒內自動完成並推進至下一步驟
     executeAINightStep(stepId, actors);
     renderNightStageForCurrentUser();
     broadcastGameSnapshot();
@@ -2195,7 +2198,6 @@ function processCurrentNightStep() {
       processCurrentNightStep();
     }, 950);
   } else {
-    // 有真人玩家需行動，絕不跳過，同步廣播並等待所有該步驟真人完成
     renderNightStageForCurrentUser();
     broadcastGameSnapshot();
   }
@@ -2204,9 +2206,19 @@ function processCurrentNightStep() {
 function executeAINightStep(stepId, actors) {
   const alivePlayers = state.players.filter(p => p.alive);
   if (stepId === 'SEER' && actors[0]) {
-    const candidates = alivePlayers.filter(p => p.seat !== actors[0].seat);
+    const seerPlayer = actors[0];
+    const candidates = alivePlayers.filter(p => p.seat !== seerPlayer.seat);
     if (candidates.length > 0) {
-      state.nightActions.seerCheckSeat = candidates[Math.floor(Math.random() * candidates.length)].seat;
+      const checked = candidates[Math.floor(Math.random() * candidates.length)];
+      state.nightActions.seerCheckSeat = checked.seat;
+      if (!Array.isArray(seerPlayer.inspectedHistory)) seerPlayer.inspectedHistory = [];
+      seerPlayer.inspectedHistory = seerPlayer.inspectedHistory.filter(h => h.seat !== checked.seat);
+      seerPlayer.inspectedHistory.push({
+        seat: checked.seat,
+        codename: checked.codename,
+        roleId: checked.role,
+        day: state.day
+      });
     }
   } else if (stepId === 'GUARD' && actors[0]) {
     const candidates = alivePlayers.filter(p => p.seat !== actors[0].seat && p.seat !== state.nightActions.lastGuardTarget);
@@ -2253,7 +2265,6 @@ function giveRandomGiftToPlayer(receiver) {
   receiver.giftReceivedDay = state.day;
   state.nightActions.giftGivenToSeat = receiver.seat;
 
-  // 若抽到「狼人」禮物卡，獲得當晚立即秘密轉為狼人陣營
   if (card.id === 'WOLF' && !isWolfFaction(receiver)) {
     receiver.role = 'WOLF';
     receiver.giftUsed = true;
@@ -2302,7 +2313,7 @@ function renderNightStageForCurrentUser() {
     const targets = alivePlayers.filter(p => p.seat !== me.seat);
     panel.innerHTML = `
       <div class="p-4 rounded-2xl bg-indigo-50 border-2 border-indigo-400 space-y-2.5">
-        <div class="text-xs font-black text-indigo-900">🔮 點選你要查驗的對象：</div>
+        <div class="text-xs font-black text-indigo-900">🔮 點選你要查驗的對象（只有你親自看完他的角色牌，才會知道他的真實身分）：</div>
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
           ${targets.map(t => `
             <button type="button" onclick="handleSeerInspect(${t.seat})" class="p-2.5 rounded-xl bg-white hover:bg-indigo-600 hover:text-white border border-indigo-200 font-black text-xs transition cursor-pointer">
@@ -2437,15 +2448,29 @@ function renderNightStageForCurrentUser() {
 }
 
 function handleSeerInspect(targetSeat) {
+  const me = getHumanPlayer();
   const target = state.players.find(p => p.seat === targetSeat);
-  if (!target) return;
+  if (!target || !me) return;
+
+  // 只有倖存者親自看完角色牌後，將該結果記錄進自己的已查驗清單中
+  if (!Array.isArray(me.inspectedHistory)) me.inspectedHistory = [];
+  me.inspectedHistory = me.inspectedHistory.filter(h => h.seat !== target.seat);
+  me.inspectedHistory.push({
+    seat: target.seat,
+    codename: target.codename,
+    roleId: target.role,
+    day: state.day
+  });
+  updateMyIdentityCard();
+  renderPlayersGrid();
+
   const r = ROLES[target.role];
   const panel = document.getElementById('interaction-panel');
   panel.innerHTML = `
     <div class="p-4 rounded-2xl bg-indigo-50 border-2 border-indigo-500 space-y-3 text-center">
-      <div class="text-xs font-black text-indigo-700">🔮 倖存者秘密檢視結果</div>
+      <div class="text-xs font-black text-indigo-700">🔮 倖存者秘密檢視結果（僅你一人知曉）</div>
       <div class="text-base sm:text-lg font-black text-slate-900">
-        ${target.seat}號（${escapeHtml(target.codename)}）的真實身分是：【${r.icon} ${r.name}】
+        你翻看了 ${target.seat}號（${escapeHtml(target.codename)}）的角色牌，他的身分是：【${r.icon} ${r.name}】
       </div>
       <button type="button" onclick="submitNightStepAction({ targetSeat: ${targetSeat} })" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm cursor-pointer">
         ✅ 記住了，閉上眼睛
@@ -2504,6 +2529,17 @@ function applyNightStepActionOnHost(actor, payload) {
 
   if (stepId === 'SEER' && payload.targetSeat) {
     state.nightActions.seerCheckSeat = payload.targetSeat;
+    const checked = state.players.find(p => p.seat === payload.targetSeat);
+    if (checked) {
+      if (!Array.isArray(actor.inspectedHistory)) actor.inspectedHistory = [];
+      actor.inspectedHistory = actor.inspectedHistory.filter(h => h.seat !== checked.seat);
+      actor.inspectedHistory.push({
+        seat: checked.seat,
+        codename: checked.codename,
+        roleId: checked.role,
+        day: state.day
+      });
+    }
   } else if (stepId === 'GUARD' && payload.targetSeat) {
     state.nightActions.guardTarget = payload.targetSeat;
     state.nightActions.lastGuardTarget = payload.targetSeat;
@@ -2555,7 +2591,6 @@ function resolveNightPhase() {
   const syncLogs = [];
   const deaths = [];
 
-  // 結算狼人刀口（檢查保鑣守護與藥師萬靈藥）
   const wolfSeat = state.nightActions.wolfTarget;
   if (wolfSeat) {
     const protectedByGuard = state.nightActions.guardTarget === wolfSeat;
@@ -2565,7 +2600,6 @@ function resolveNightPhase() {
     }
   }
 
-  // 結算女巫毒藥
   const poisonSeat = state.nightActions.witchPoisonTarget;
   if (poisonSeat && !deaths.some(d => d.seat === poisonSeat)) {
     deaths.push({ seat: poisonSeat, reason: '昨晚遭女巫使用毒藥' });
@@ -2609,7 +2643,6 @@ function eliminatePlayer(seat, reason, syncLogs = []) {
   const target = state.players.find(p => p.seat === seat);
   if (!target || !target.alive) return;
 
-  // 檢查場上是否有人持有被動禮物卡「你刺我刺他」（保護其他玩家免於一死一次）
   const protector = state.players.find(p => p.alive && p.seat !== seat && p.giftCard && p.giftCard.id === 'STAB_YOU' && !p.giftUsed);
   if (protector) {
     protector.giftUsed = true;
@@ -2619,7 +2652,6 @@ function eliminatePlayer(seat, reason, syncLogs = []) {
     return;
   }
 
-  // 檢查自身是否持有被動禮物卡「誰是牛頭王」（順時針數第 6 位存活玩家成為替死鬼）
   if (target.giftCard && target.giftCard.id === 'SIX_NIMMT' && !target.giftUsed) {
     target.giftUsed = true;
     const aliveList = state.players.filter(p => p.alive);
@@ -2643,7 +2675,6 @@ function eliminatePlayer(seat, reason, syncLogs = []) {
   addGameLog(elimMsg, 'death');
   syncLogs.push({ text: elimMsg, type: 'death' });
 
-  // 若為獵人或狼王出局，自動帶走場上一名存活玩家
   if (target.role === 'HUNTER' || target.role === 'WOLF_KING') {
     const aliveOthers = state.players.filter(p => p.alive);
     if (aliveOthers.length > 0) {
@@ -2700,7 +2731,6 @@ function enterDayPhase(syncLogs = []) {
   renderPlayersGrid();
   renderTodaySpeechesHistory();
 
-  // 若本機玩家昨晚剛收到桌遊店老闆的禮物，天亮立即跳出醒目預覽視窗
   const me = getHumanPlayer();
   if (me && me.alive && me.giftCard && me.giftReceivedDay === state.day && !me.giftUsed) {
     showMyGiftInfo(true);
@@ -2781,7 +2811,6 @@ function advanceDayDebateTurn() {
     closeHumanSpeechModal();
   }
 
-  // 若由房主（或單人模式）控制，且輪到 AI 發言，在 1.3 秒內自動生成說明並推進
   if ((!mpState.playType || mpState.playType === 'SINGLE' || mpState.isHost) && !speaker.isHuman) {
     if (aiDebateTimer) clearTimeout(aiDebateTimer);
     aiDebateTimer = setTimeout(() => {
@@ -2841,20 +2870,10 @@ function renderDayStageInteractionPanel(speaker) {
   }
 }
 
-function getClaimableRolesForSpeech() {
+// 取得本局牌庫中出現過的所有角色（允許玩家在發言時自由宣稱任何角色，包含跳神職或反串）
+function getAllDeckRoleIds() {
   const deck = getDeckForCurrentMode();
-  const roleCounts = {};
-  deck.forEach(r => roleCounts[r] = (roleCounts[r] || 0) + 1);
-
-  return Object.keys(roleCounts).filter(rId => {
-    if (rId === 'WOLF' || rId === 'WOLF_KING') return false;
-    // 若該角色在整局中只有 1 位，且已經犧牲翻開身分，其他人絕不再自稱該角色
-    if (roleCounts[rId] === 1) {
-      const deadRevealed = state.players.some(p => !p.alive && p.revealed && p.role === rId);
-      if (deadRevealed) return false;
-    }
-    return true;
-  });
+  return Array.from(new Set(deck));
 }
 
 function isUniqueRoleAlreadyDead(roleId) {
@@ -2869,21 +2888,27 @@ function generateAISpeech(aiPlayer) {
   const alreadySpokenSeats = state.todaySpeeches.map(s => s.seat);
   const spokenAliveOthers = aliveOthers.filter(p => alreadySpokenSeats.includes(p.seat));
 
-  // 第一天白天時，前面發言的角色絕不會說後面未發言的角色「發言可疑」
   const suspectPool = (state.day === 1) ? spokenAliveOthers : aliveOthers;
   const suspect = suspectPool.length > 0 ? suspectPool[Math.floor(Math.random() * suspectPool.length)] : null;
 
-  if (aiPlayer.role === 'SEER' && state.nightActions.seerCheckSeat) {
-    const checked = state.players.find(p => p.seat === state.nightActions.seerCheckSeat);
-    if (checked && checked.alive && !isUniqueRoleAlreadyDead(checked.role)) {
-      const rName = ROLES[checked.role].name;
-      return `我是倖存者，昨晚我檢視了 ${checked.seat}號（${checked.codename}），他的身分是【${rName}】！`;
+  // 真正的倖存者 AI 只有昨晚親自看過某人的角色牌，才會報出查驗結果
+  if (aiPlayer.role === 'SEER' && Array.isArray(aiPlayer.inspectedHistory) && aiPlayer.inspectedHistory.length > 0) {
+    const latest = aiPlayer.inspectedHistory[aiPlayer.inspectedHistory.length - 1];
+    const checked = state.players.find(p => p.seat === latest.seat);
+    if (checked && checked.alive && !isUniqueRoleAlreadyDead(latest.roleId)) {
+      const rName = ROLES[latest.roleId].name;
+      return `我是倖存者，昨晚我檢視了 ${checked.seat}號（${checked.codename}）的角色牌，他的身分是【${rName}】！`;
     }
   }
 
   if (isWolfFaction(aiPlayer)) {
-    const claimable = getClaimableRolesForSpeech();
-    const fakeRole = claimable[Math.floor(Math.random() * claimable.length)] || 'VILLAGER';
+    const goodRoles = getAllDeckRoleIds().filter(r => r !== 'WOLF' && r !== 'WOLF_KING' && !isUniqueRoleAlreadyDead(r));
+    const fakeRole = goodRoles[Math.floor(Math.random() * goodRoles.length)] || 'VILLAGER';
+    if (fakeRole === 'SEER' && aliveOthers.length > 0) {
+      const target = aliveOthers[Math.floor(Math.random() * aliveOthers.length)];
+      const fakeSeen = isWolfFaction(target) ? '普通人' : '狼人';
+      return `我是倖存者，昨晚我檢視了 ${target.seat}號（${target.codename}），我看到他是【${fakeSeen}】！`;
+    }
     if (suspect) {
       return `我是${ROLES[fakeRole].name}，我覺得剛才 ${suspect.seat}號（${suspect.codename}）的發言邏輯很有破綻，建議今天重點關注他。`;
     }
@@ -2904,13 +2929,20 @@ function openHumanSpeechModal(me) {
   const body = document.getElementById('speech-modal-body');
   document.getElementById('speech-modal-seat-badge').textContent = `${me.seat}號 · ${me.codename}`;
 
-  const claimableRoles = getClaimableRolesForSpeech();
+  // 允許玩家自由自稱場上規則中的「任何角色」，完全不鎖死
+  const allRoles = getAllDeckRoleIds();
   const aliveOthers = state.players.filter(p => p.alive && p.seat !== me.seat);
   const alreadySpokenSeats = state.todaySpeeches.map(s => s.seat);
   const giftCheck = canUseGiftCardNow(me);
 
-  // 倖存者查驗對象過濾：只列出存活且其單一角色尚未犧牲翻開的對象
-  const inspectableTargets = aliveOthers.filter(p => !isUniqueRoleAlreadyDead(p.role));
+  // 若本人真的是倖存者且有親自看過他人角色牌，提供私密提示讓玩家自己記得（非倖存者完全不知道他人身分）
+  const myInspectedNoteHtml = (Array.isArray(me.inspectedHistory) && me.inspectedHistory.length > 0)
+    ? `<div class="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-[11px] font-black text-indigo-900">
+        🔮 你的倖存者私密筆記（僅你本人看過牌才知曉）：${me.inspectedHistory.map(h => `第${h.day}夜查驗 ${h.seat}號(${escapeHtml(h.codename)}) = 【${ROLES[h.roleId]?.name}】`).join('；')}
+       </div>`
+    : `<div class="p-2 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-600">
+        💡 提示：你尚未看過其他未翻開玩家的身分牌，發言時可自由自稱任何角色，並自由宣稱看到某人是任何身分（可報真話也可穿衣服／發假查殺）。
+       </div>`;
 
   body.innerHTML = `
     ${giftCheck.usable ? `
@@ -2924,35 +2956,43 @@ function openHumanSpeechModal(me) {
       </div>
     ` : ''}
 
+    ${myInspectedNoteHtml}
+
     <div class="space-y-2 text-xs">
       <div>
-        <label class="block font-black text-slate-700 mb-1">1. 選擇你要宣稱的身分：</label>
+        <label class="block font-black text-slate-700 mb-1">1. 選擇你要自稱的身分（可自由宣稱任何角色）：</label>
         <select id="speech-claim-role" onchange="updateSpeechModalPreview()" class="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-bold text-slate-900">
-          ${claimableRoles.map(rId => `<option value="${rId}" ${rId === me.role ? 'selected' : ''}>宣稱自己是：${ROLES[rId].icon} ${ROLES[rId].name}</option>`).join('')}
+          ${allRoles.map(rId => `<option value="${rId}" ${rId === me.role ? 'selected' : ''}>自稱自己是：${ROLES[rId].icon} ${ROLES[rId].name}</option>`).join('')}
         </select>
       </div>
 
       <div>
-        <label class="block font-black text-slate-700 mb-1">2. 補充資訊或懷疑對象：</label>
+        <label class="block font-black text-slate-700 mb-1">2. 宣稱查驗／指認某位玩家是誰（不顯示真實身分，完全自由宣稱）：</label>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <select id="speech-claim-target" onchange="updateSpeechModalPreview()" class="p-2.5 rounded-xl border border-slate-300 bg-white font-bold text-slate-900">
+            <option value="NONE">不指認特定玩家的身分</option>
+            ${aliveOthers.map(p => `<option value="${p.seat}">${p.seat}號（${escapeHtml(p.codename)}）</option>`).join('')}
+          </select>
+          <select id="speech-claim-seen-role" onchange="updateSpeechModalPreview()" class="p-2.5 rounded-xl border border-slate-300 bg-white font-bold text-slate-900">
+            <option value="NONE">選擇宣稱看到他是什麼角色...</option>
+            ${allRoles.map(rId => `<option value="${rId}">宣稱他是：【${ROLES[rId].icon} ${ROLES[rId].name}】</option>`).join('')}
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="block font-black text-slate-700 mb-1">3. 補充懷疑或關注對象：</label>
         <select id="speech-target-seat" onchange="updateSpeechModalPreview()" class="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-bold text-slate-900">
-          <option value="NONE">先聽後面玩家發言，暫不指認特定對象</option>
+          <option value="NONE">先聽後面玩家發言，暫不點名懷疑對象</option>
           ${aliveOthers.map(p => {
             const hasSpoken = alreadySpokenSeats.includes(p.seat);
-            return `<option value="${p.seat}">${p.seat}號（${escapeHtml(p.codename)}）${state.day === 1 && !hasSpoken ? '［尚未發言，先重點關注］' : '［已發言，覺得他可疑］'}</option>`;
+            return `<option value="${p.seat}">${p.seat}號（${escapeHtml(p.codename)}）${state.day === 1 && !hasSpoken ? '［尚未發言，先重點關注］' : '［覺得他可疑］'}</option>`;
           }).join('')}
         </select>
       </div>
 
-      <div id="seer-claim-extra-box" class="hidden">
-        <label class="block font-black text-indigo-800 mb-1">🔮 自稱倖存者時，宣布昨晚檢視結果：</label>
-        <select id="speech-seer-result" onchange="updateSpeechModalPreview()" class="w-full p-2.5 rounded-xl border border-indigo-300 bg-indigo-50/60 font-bold text-slate-900">
-          <option value="NONE">暫不公開昨晚查驗對象</option>
-          ${inspectableTargets.map(p => `<option value="${p.seat}">昨晚檢視 ${p.seat}號（${escapeHtml(p.codename)}）是【${ROLES[p.role].name}】</option>`).join('')}
-        </select>
-      </div>
-
       <div>
-        <label class="block font-black text-slate-700 mb-1">3. 你的發言內容（可直接編輯）：</label>
+        <label class="block font-black text-slate-700 mb-1">4. 你的發言內容（可直接自由編輯）：</label>
         <textarea id="speech-custom-textarea" rows="3" class="w-full p-3 rounded-xl border-2 border-indigo-300 bg-white font-bold text-slate-900 text-xs sm:text-sm focus:outline-none"></textarea>
       </div>
     </div>
@@ -2968,26 +3008,26 @@ function openHumanSpeechModal(me) {
 
 function updateSpeechModalPreview() {
   const roleSel = document.getElementById('speech-claim-role');
+  const claimTargetSel = document.getElementById('speech-claim-target');
+  const claimSeenSel = document.getElementById('speech-claim-seen-role');
   const targetSel = document.getElementById('speech-target-seat');
-  const seerBox = document.getElementById('seer-claim-extra-box');
-  const seerSel = document.getElementById('speech-seer-result');
   const textarea = document.getElementById('speech-custom-textarea');
   if (!roleSel || !targetSel || !textarea) return;
 
   const claimId = roleSel.value;
-  if (seerBox) {
-    if (claimId === 'SEER') seerBox.classList.remove('hidden');
-    else seerBox.classList.add('hidden');
-  }
-
   const claimName = ROLES[claimId] ? ROLES[claimId].name : '普通人';
   let line = `我是${claimName}。`;
 
-  if (claimId === 'SEER' && seerSel && seerSel.value !== 'NONE') {
-    const tSeat = parseInt(seerSel.value, 10);
+  if (claimTargetSel && claimTargetSel.value !== 'NONE' && claimSeenSel && claimSeenSel.value !== 'NONE') {
+    const tSeat = parseInt(claimTargetSel.value, 10);
     const tPlayer = state.players.find(p => p.seat === tSeat);
+    const seenName = ROLES[claimSeenSel.value] ? ROLES[claimSeenSel.value].name : '普通人';
     if (tPlayer) {
-      line += `昨晚我檢視了 ${tPlayer.seat}號（${tPlayer.codename}），他的角色牌是【${ROLES[tPlayer.role].name}】。`;
+      if (claimId === 'SEER') {
+        line += `昨晚我檢視了 ${tPlayer.seat}號（${tPlayer.codename}）的角色牌，我看到他是【${seenName}】！`;
+      } else {
+        line += `我認為 ${tPlayer.seat}號（${tPlayer.codename}）的身分就是【${seenName}】！`;
+      }
     }
   }
 
@@ -2999,10 +3039,10 @@ function updateSpeechModalPreview() {
       if (state.day === 1 && !hasSpoken) {
         line += `雖然 ${tPlayer.seat}號（${tPlayer.codename}）還沒輪到發言，但我想先重點關注他！`;
       } else {
-        line += `我覺得 ${tPlayer.seat}號（${tPlayer.codename}）的發言比較可疑，建議大家留意。`;
+        line += `我覺得 ${tPlayer.seat}號（${tPlayer.codename}）比較可疑，建議大家留意。`;
       }
     }
-  } else {
+  } else if (!claimTargetSel || claimTargetSel.value === 'NONE') {
     line += '我先聽後面玩家的發言再做判斷。';
   }
 
@@ -3068,7 +3108,6 @@ function enterVotingPhase() {
   document.getElementById('moderator-text').textContent =
     '主持人：「全村大辯論結束！請所有存活玩家同時投票指認頭號嫌疑犯（平票則當天無人處決）。」';
 
-  // AI 玩家自動完成投票（2 秒內完成），真人玩家必須親自投票
   const alivePlayers = state.players.filter(p => p.alive);
   alivePlayers.forEach(p => {
     if (!p.isHuman) {
@@ -3210,7 +3249,6 @@ function resolveVotingResults() {
     const suspectSeat = topSeats[0];
     const suspect = state.players.find(p => p.seat === suspectSeat);
 
-    // 檢查最高票嫌疑犯是否持有「不在場證明」或「亡者神抽」
     if (suspect && suspect.giftCard && !suspect.giftUsed && suspect.giftCard.id === 'ALIBI') {
       suspect.giftUsed = true;
       const msg = `📜 ${suspect.seat}號（${suspect.codename}）翻開禮物卡【不在場證明】！免除處決，今天無人死亡！`;
@@ -3266,7 +3304,6 @@ function takeOverPlayerByAI(seat, alreadyLeft = false) {
   addGameLog(takeOverLog, 'system');
   renderPlayersGrid();
 
-  // 若正好卡在該玩家的黑夜技能、白天發言或投票，立即自動推進
   if (state.phase === 'NIGHT') {
     const stepId = state.nightActions.nightSteps[state.nightActions.currentNightStepIdx];
     if (state.nightActions.pendingStepSeats.includes(seat) && !state.nightActions.completedStepSeats.includes(seat)) {
@@ -3639,7 +3676,6 @@ function finalizePartyMinigame() {
 
 // ==================== 13. 勝負判定、跨局累計積分與遠端狀態同步 ====================
 function checkWinCondition(syncLogs = []) {
-  // 1. 檢查阿宅是否在第 1 天（首夜或首日白天）出局而獨自獲勝
   const deadOtakuDay1 = state.players.find(p => !p.alive && p.role === 'OTAKU' && state.day === 1);
   if (deadOtakuDay1) {
     finishGame('THIRD', `🎮 第三方陣營【阿宅】${deadOtakuDay1.seat}號（${deadOtakuDay1.codename}）在第一天成功出局，獨自獲得勝利！`, syncLogs);
@@ -3669,7 +3705,6 @@ function finishGame(winnerSide, reason, syncLogs = []) {
   closePartyMinigameModal();
   mpState.roundCount++;
 
-  // 結算本局積分
   state.players.forEach(p => {
     if (!mpState.scores[p.uid]) {
       mpState.scores[p.uid] = { uid: p.uid, codename: p.codename, points: 0, wins: 0 };
@@ -3924,7 +3959,6 @@ document.addEventListener('DOMContentLoaded', () => {
   selectGameMode('8p_basic', true);
   selectPreferredRole('RANDOM');
 
-  // 若透過掃描 QR Code 或點擊邀請連結（?room=XXXXXX）進入，自動切換至多人模式並加入該房間
   try {
     const params = new URLSearchParams(window.location.search);
     const roomParam = (params.get('room') || '').trim().toUpperCase();
